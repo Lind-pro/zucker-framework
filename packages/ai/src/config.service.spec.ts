@@ -100,4 +100,26 @@ describe('AIConfigService', () => {
       expect(decryptor).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe('解析结果日志', () => {
+    it('重复解析出相同配置时只在首次和变化时输出 info 日志', async () => {
+      const record = { ...baseRecord };
+      const service = new AIConfigService(makeDb(record));
+      const logger = (service as any).logger;
+      const info = vi.spyOn(logger, 'log').mockImplementation(() => undefined);
+      const debug = vi.spyOn(logger, 'debug').mockImplementation(() => undefined);
+
+      await service.getScenarioConfig('code-gen');
+      service.clearCache();
+      await service.getScenarioConfig('code-gen');
+      expect(info).toHaveBeenCalledTimes(1);
+      expect(debug).toHaveBeenCalledTimes(1);
+
+      record.modelId = 'gpt-4o';
+      service.clearCache();
+      await service.getScenarioConfig('code-gen');
+      expect(info).toHaveBeenCalledTimes(2);
+      expect(info.mock.calls[1][0]).toContain('gpt-4o');
+    });
+  });
 });

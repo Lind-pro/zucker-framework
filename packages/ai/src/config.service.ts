@@ -17,6 +17,9 @@ export type ApiKeyDecryptor = (encryptedKey: string) => string | Promise<string>
 export class AIConfigService {
   private readonly logger = new Logger(AIConfigService.name);
   private readonly cache = new Map<string, { config: AIModelConfig; cachedAt: number; ttl: number }>();
+  // Last resolution reported per scenario lookup. Cache expiry re-resolves every TTL (and health
+  // probes resolve on a timer), so an unchanged resolution is reported at debug level only.
+  private readonly reportedResolutions = new Map<string, string>();
   private readonly sources: AIConfigSource[];
   private cacheTtl = 60_000;
   // A fallback taken because a source failed is cached only briefly: long enough that an
@@ -107,9 +110,12 @@ export class AIConfigService {
         // after which the next call retries the failed source.
         if (failedSources.size === 0) this.setCache(cacheKey, resolved, this.cacheTtl);
         else if (this.fallbackCacheTtl > 0) this.setCache(cacheKey, resolved, Math.min(this.fallbackCacheTtl, this.cacheTtl));
-        this.logger.log(
-          `AI 配置已加载 [${scenario}] source=${source.id}: ${resolved.providerId ?? 'unknown'} - ${resolved.modelId}`,
-        );
+        const message = `AI 配置已加载 [${scenario}] source=${source.id}: ${resolved.providerId ?? 'unknown'} - ${resolved.modelId}`;
+        if (this.reportedResolutions.get(cacheKey) === message) this.logger.debug(message);
+        else {
+          this.reportedResolutions.set(cacheKey, message);
+          this.logger.log(message);
+        }
         return { ...resolved };
       }
     }
