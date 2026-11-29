@@ -1,5 +1,11 @@
 # @zucker-framework/fe-auth
 
+## 1.0.31
+
+### Patch Changes
+
+- @zucker-framework/fe-storage@1.0.31
+
 ## 1.0.30
 
 ### Patch Changes

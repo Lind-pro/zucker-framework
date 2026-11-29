@@ -1,5 +1,12 @@
 # @zucker-framework/credit
 
+## 1.0.31
+
+### Patch Changes
+
+- @zucker-framework/core@1.0.31
+  - @zucker-framework/fe-types@1.0.31
+
 ## 1.0.30
 
 ### Patch Changes

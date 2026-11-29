@@ -1,5 +1,14 @@
 # @zucker-framework/ai
 
+## 1.0.31
+
+### Patch Changes
+
+- 2a3af1b: AIConfigService reports a scenario resolution at info level only the first time and when it changes; re-resolving the same configuration after cache expiry (for example from a readiness probe) logs at debug level.
+- @zucker-framework/ai-access@1.0.31
+  - @zucker-framework/common@1.0.31
+  - @zucker-framework/core@1.0.31
+
 ## 1.0.30
 
 ### Patch Changes

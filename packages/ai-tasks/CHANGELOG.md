@@ -1,5 +1,16 @@
 # @zucker-framework/ai-tasks
 
+## 1.0.31
+
+### Patch Changes
+
+- Updated dependencies [2a3af1b]
+  - @zucker-framework/ai@1.0.31
+  - @zucker-framework/core@1.0.31
+  - @zucker-framework/credit@1.0.31
+  - @zucker-framework/storage@1.0.31
+  - @zucker-framework/task@1.0.31
+
 ## 1.0.30
 
 ### Patch Changes

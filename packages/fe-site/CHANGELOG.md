@@ -1,5 +1,7 @@
 # @zucker-framework/fe-site
 
+## 1.0.31
+
 ## 1.0.30
 
 ## 1.0.29
