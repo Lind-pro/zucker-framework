@@ -77,6 +77,8 @@ export class HttpAsyncTaskMediaProvider implements MediaProvider {
       ['submit.taskIdPath', config.submit.taskIdPath], ['poll.statusPath', config.poll.statusPath],
       ['poll.outputPath', config.poll.outputPath], ['poll.outputItemUrlField', config.poll.outputItemUrlField],
       ['poll.progressPath', config.poll.progressPath], ['poll.errorPath', config.poll.errorPath],
+      ['poll.costPath', config.poll.costPath], ['envelope.codePath', config.envelope?.codePath],
+      ['envelope.messagePath', config.envelope?.messagePath],
       ...Object.entries(config.submit.fields ?? {}).map(([param, field]) => [`submit.fields.${param}`, field]),
     ] as const) {
       if (path !== undefined || label === 'submit.taskIdPath' || label === 'poll.statusPath' || label === 'poll.outputPath') {
@@ -91,6 +93,12 @@ export class HttpAsyncTaskMediaProvider implements MediaProvider {
     }
     // Validates header names/values early (Headers throws on invalid ones).
     new Headers(config.headers ?? {});
+    if (config.envelope && !config.envelope.successValues?.length) {
+      throw new HttpAsyncTaskConfigError('envelope.successValues needs at least one value');
+    }
+    if (config.poll.costScale !== undefined && !(Number.isFinite(config.poll.costScale) && config.poll.costScale >= 0)) {
+      throw new HttpAsyncTaskConfigError('poll.costScale must be a non-negative number');
+    }
     this.maxBytes = config.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
     if (!Number.isSafeInteger(this.maxBytes) || this.maxBytes < 1) throw new HttpAsyncTaskConfigError('maxResponseBytes must be a positive integer');
     this.id = config.id;
@@ -244,8 +252,11 @@ export class HttpAsyncTaskMediaProvider implements MediaProvider {
     if (!urls.length) {
       return { ...result, status: MediaTaskStatus.FAILED, error: `${this.name} completed without a valid https output URL` };
     }
+    const reported = poll.costPath ? readPath(data, poll.costPath) : undefined;
+    const taskCost = typeof reported === 'number' && Number.isFinite(reported) && reported >= 0
+      ? reported * (poll.costScale ?? 1) : this.config.costPerTask ?? 0;
     const outputs: MediaGenerationResult[] = urls.map((url, index) => ({
-      url, mediaType: this.config.mediaType, cost: index === 0 ? this.config.costPerTask ?? 0 : 0,
+      url, mediaType: this.config.mediaType, cost: index === 0 ? taskCost : 0,
       provider: this.id, model, durationMs: 0,
     }));
     return { ...result, progress: 100, result: outputs[0], outputs };
@@ -305,11 +316,23 @@ export class HttpAsyncTaskMediaProvider implements MediaProvider {
     });
     const text = await readBounded(response, this.maxBytes, this.name);
     if (!response.ok) throw new ProviderHttpError(this.name, response.status, text.slice(0, 1_000) || response.statusText);
+    let data: unknown;
     try {
-      return JSON.parse(text) as unknown;
+      data = JSON.parse(text) as unknown;
     } catch {
       throw new ProviderHttpError(this.name, 502, 'Response is not JSON');
     }
+    const envelope = this.config.envelope;
+    if (envelope) {
+      const code = readPath(data, envelope.codePath);
+      if (!envelope.successValues.some((value) => String(value) === String(code))) {
+        const numeric = Number(code);
+        const message = envelope.messagePath ? readPath(data, envelope.messagePath) : undefined;
+        throw new ProviderHttpError(this.name, Number.isInteger(numeric) && numeric >= 400 && numeric <= 599 ? numeric : 502,
+          typeof message === 'string' && message ? message.slice(0, 500) : 'Request refused');
+      }
+    }
+    return data;
   }
 
   /** Endpoints come only from the adapter configuration; a per-call baseURL must not redirect requests. */

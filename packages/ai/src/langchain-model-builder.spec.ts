@@ -141,6 +141,30 @@ describe('LangChain model construction', () => {
   });
 });
 
+describe('platform routes', () => {
+  it('builds a Responses API model with typed reasoning and platform transport', async () => {
+    await createLangChainChatModel({ protocol: 'openai-responses', provider: 'kie', apiKey: 'k', model: 'gpt-6-1-sol', maxTokens: 100,
+      maxRetries: 0, baseURL: 'https://gw.test/codex/v1', temperature: 0.3, errorFormat: 'body-code',
+      thinking: { enabled: true, reasoningEffort: 'high' } });
+    const options = calls.openai.mock.calls[0][0] as Record<string, unknown>;
+    expect(options).toMatchObject({ useResponsesApi: true, reasoning: { effort: 'high' }, model: 'gpt-6-1-sol' });
+    expect(options).not.toHaveProperty('temperature');
+    expect(options).not.toHaveProperty('modelKwargs');
+  });
+  it('requires an endpoint for a Responses route on a custom platform', async () => {
+    await expect(createLangChainChatModel({ protocol: 'openai-responses', provider: 'kie', apiKey: 'k', model: 'm', maxTokens: 1, maxRetries: 0 }))
+      .rejects.toThrow('explicit baseURL');
+  });
+  it('gives Anthropic routes a bearer transport only when the platform needs it', async () => {
+    await createLangChainChatModel({ protocol: 'anthropic', apiKey: 'k', model: 'c', maxTokens: 1, maxRetries: 0, baseURL: 'https://gw.test/claude', fetch });
+    expect((calls.anthropic.mock.calls[0][0] as { clientOptions: { fetch: unknown } }).clientOptions.fetch).toBe(fetch);
+    await createLangChainChatModel({ protocol: 'anthropic', apiKey: 'k', model: 'c', maxTokens: 1, maxRetries: 0, baseURL: 'https://gw.test/claude', fetch, authScheme: 'bearer' });
+    const custom = (calls.anthropic.mock.calls[1][0] as { clientOptions: { fetch: unknown } }).clientOptions.fetch;
+    expect(typeof custom).toBe('function');
+    expect(custom).not.toBe(fetch);
+  });
+});
+
 describe('missing provider handling', () => {
   const base = { protocol: 'openai-compatible' as const, apiKey: 'synthetic', model: 'm', maxTokens: 100, maxRetries: 0 };
 

@@ -1,6 +1,13 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { OpenAIEmbeddings } from '@langchain/openai';
 import { isOfficialOpenAIChatEndpoint, normalizeOpenAIChatParameters } from './openai-chat-parameters';
+import { createPlatformFetch, type AIAuthScheme, type AIErrorFormat, type PlatformTransportOptions } from './platform-transport';
+
+/**
+ * Wire formats a chat route can speak. `openai-compatible` is Chat Completions;
+ * `openai-responses` is the OpenAI Responses API (also used by some aggregators).
+ */
+export type LangChainChatProtocol = 'anthropic' | 'openai-compatible' | 'openai-responses';
 
 export interface LangChainProviderDefaults {
   protocol: 'anthropic' | 'openai-compatible';
@@ -70,7 +77,7 @@ export function getLangChainProviderDefaults(provider: string): LangChainProvide
 }
 
 export interface LangChainChatModelOptions {
-  protocol: 'anthropic' | 'openai-compatible';
+  protocol: LangChainChatProtocol;
   apiKey: string;
   model: string;
   temperature?: number;
@@ -89,6 +96,12 @@ export interface LangChainChatModelOptions {
    * than `openai` must have `baseURL`, so its key is never sent to the OpenAI endpoint.
    */
   provider?: string;
+  /** How the key is sent; `bearer` replaces Anthropic's `x-api-key` with `Authorization: Bearer`. Default `default`. */
+  authScheme?: AIAuthScheme;
+  /** How the platform reports failures. Default `http`. */
+  errorFormat?: AIErrorFormat;
+  /** See {@link PlatformTransportOptions.explicitStream}. */
+  explicitStream?: boolean;
 }
 
 function validateTransport(options: { proxyUrl?: string; fetch?: typeof fetch }): void {
@@ -115,28 +128,33 @@ export async function createLangChainChatModel(
   options: LangChainChatModelOptions,
 ): Promise<BaseChatModel> {
   validateTransport(options);
-  if (options.protocol === 'openai-compatible') assertEndpointForProvider(options.provider, options.baseURL);
+  if (options.protocol !== 'anthropic') assertEndpointForProvider(options.provider, options.baseURL);
+  const platformFetch = (transport?: typeof fetch) =>
+    createPlatformFetch({ apiKey: options.apiKey, authScheme: options.authScheme, errorFormat: options.errorFormat,
+      explicitStream: options.explicitStream }, transport);
   if (options.protocol === 'anthropic') {
     if (options.thinking?.enabled && options.thinking.budgetTokens === undefined) throw new Error('Anthropic thinking requires budgetTokens');
     const { ChatAnthropic } = await import('@langchain/anthropic');
+    const custom = options.authScheme === 'bearer' || options.errorFormat === 'body-code' || options.explicitStream === true;
     return new ChatAnthropic({
       anthropicApiKey: options.apiKey,
       model: options.model,
       temperature: options.thinking?.enabled ? undefined : options.temperature,
       maxTokens: options.maxTokens,
       maxRetries: options.maxRetries,
-      clientOptions: { baseURL: options.baseURL, timeout: options.timeoutMs, maxRetries: 0, fetch: options.fetch },
+      clientOptions: { baseURL: options.baseURL, timeout: options.timeoutMs, maxRetries: 0,
+        fetch: custom ? platformFetch(options.fetch) : options.fetch },
       ...(options.thinking ? { thinking: options.thinking.enabled
         ? { type: 'enabled' as const, budget_tokens: options.thinking.budgetTokens! }
         : { type: 'disabled' as const } } : {}),
     });
   }
   const { ChatOpenAI } = await import('@langchain/openai');
-  return new ChatOpenAI({
+  const reasoning = options.thinking?.enabled && options.thinking.reasoningEffort !== 'none';
+  const common = {
     apiKey: options.apiKey,
     model: options.model,
-    ...(options.thinking?.enabled && options.thinking.reasoningEffort !== 'none'
-      ? {} : { temperature: options.temperature }),
+    ...(reasoning ? {} : { temperature: options.temperature }),
     maxTokens: options.maxTokens,
     streaming: options.streaming,
     maxRetries: options.maxRetries,
@@ -144,8 +162,20 @@ export async function createLangChainChatModel(
       baseURL: options.baseURL,
       timeout: options.timeoutMs,
       maxRetries: 0,
-      fetch: openAIChatFetch(options.fetch),
+      fetch: platformFetch(openAIChatFetch(options.fetch)),
     },
+  };
+  if (options.protocol === 'openai-responses') {
+    // The Responses API has a typed `reasoning` object; Chat Completions' `thinking` kwarg does not apply.
+    return new ChatOpenAI({
+      ...common,
+      useResponsesApi: true,
+      ...(reasoning && options.thinking?.reasoningEffort
+        ? { reasoning: { effort: options.thinking.reasoningEffort as 'low' } } : {}),
+    });
+  }
+  return new ChatOpenAI({
+    ...common,
     ...(options.thinking
       ? {
           modelKwargs: {

@@ -174,6 +174,10 @@ export type {
 } from './providers/openai-image.provider';
 export { GeminiImageProvider } from './providers/gemini-image.provider';
 export type { GeminiImageProviderConfig } from './providers/gemini-image.provider';
+export { TaskImageProvider } from './providers/task-image.provider';
+export type { TaskImageProviderConfig, TaskImageAdapterConfig, TaskImageUploadConfig } from './providers/task-image.provider';
+export { createPlatformFetch } from './platform-transport';
+export type { AIAuthScheme, AIErrorFormat, PlatformTransportOptions } from './platform-transport';
 
 export * from './structured-output';
 

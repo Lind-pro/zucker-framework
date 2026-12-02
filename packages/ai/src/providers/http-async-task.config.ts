@@ -108,6 +108,19 @@ export interface HttpAsyncTaskAdapterConfig {
     progressScale?: number;
     /** Path of a failure message. */
     errorPath?: string;
+    /** Path of the provider-reported cost of the finished task (any unit, see `costScale`). */
+    costPath?: string;
+    /** Multiplier converting `costPath` to USD, e.g. 0.005 for a credit worth half a cent. Default 1. */
+    costScale?: number;
+  };
+  /**
+   * For APIs that answer HTTP 200 with a status inside the body (`{ "code": 401, "msg": "..." }`).
+   * A value of `codePath` outside `successValues` fails the request with that code as its status.
+   */
+  envelope?: {
+    codePath: string;
+    successValues: readonly (string | number)[];
+    messagePath?: string;
   };
   /** Reported cost per completed task (USD, observability only). Default 0. */
   costPerTask?: number;
