@@ -349,3 +349,40 @@ describe('LangChain stream execution', () => {
     expect(repair).not.toHaveBeenCalled();
   });
 });
+
+describe('function-calling structured output', () => {
+  /** Standard Anthropic events: the tool input starts empty and arrives in later deltas. */
+  function anthropicToolStream(parts: string[]) {
+    const events = [
+      { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'c', content: [], stop_reason: null, usage: { input_tokens: 5, output_tokens: 0 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 't', name: 'extract', input: {} } },
+      ...parts.map((partial_json) => ({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json } })),
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 9 } },
+      { type: 'message_stop' },
+    ];
+    const body = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+    return vi.fn(async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }));
+  }
+  const schema = z.object({ title: z.string(), keywords: z.array(z.string()) });
+
+  it('assembles streamed Anthropic tool arguments before validating them', async () => {
+    const fetch = anthropicToolStream(['{"title":"锁舌', '机构","keywords":["门锁",', '"弹簧"]}']);
+    const model = await createLangChainChatModel({ protocol: 'anthropic', apiKey: 'k', model: 'c', maxTokens: 100, maxRetries: 0,
+      baseURL: 'https://gw.test', fetch: fetch as unknown as typeof globalThis.fetch, streaming: true });
+    await expect(executeLangChainStructured({ ...base, model, schema, method: 'functionCalling' }))
+      .resolves.toEqual({ title: '锁舌机构', keywords: ['门锁', '弹簧'] });
+    const request = JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(request.tool_choice).toEqual({ type: 'tool', name: 'extract' });
+  });
+
+  it('hands malformed tool arguments to the single repair attempt', async () => {
+    const fetch = anthropicToolStream(['{"title":"x",']);
+    const model = await createLangChainChatModel({ protocol: 'anthropic', apiKey: 'k', model: 'c', maxTokens: 100, maxRetries: 0,
+      baseURL: 'https://gw.test', fetch: fetch as unknown as typeof globalThis.fetch, streaming: true });
+    const repair = vi.fn(async () => '{"title":"x","keywords":[]}');
+    await expect(executeLangChainStructured({ ...base, model, schema, method: 'functionCalling', repair }))
+      .resolves.toEqual({ title: 'x', keywords: [] });
+    expect(repair).toHaveBeenCalledWith(expect.objectContaining({ previousOutput: '{"title":"x",' }));
+  });
+});

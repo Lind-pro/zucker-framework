@@ -1,6 +1,6 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
-import { HumanMessage, SystemMessage, type UsageMetadata } from '@langchain/core/messages';
+import { HumanMessage, SystemMessage, type AIMessageChunk, type UsageMetadata } from '@langchain/core/messages';
 import { z } from 'zod';
 import { jsonrepair } from 'jsonrepair';
 import { extractJsonCandidate } from '@zucker-framework/common';
@@ -169,6 +169,46 @@ export function structuredSchemaInstruction(schema: z.ZodType): string {
   return `Return only a JSON value matching this schema. Do not return the schema itself.\n${JSON.stringify(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }))}`;
 }
 
+const STRUCTURED_TOOL = 'extract';
+
+/**
+ * Function-calling structured output, streamed and assembled here rather than by a provider's
+ * output parser: LangChain's Anthropic parser reads the tool input from the first stream chunk,
+ * which is still empty, and fails even though the complete arguments arrive later.
+ */
+async function streamToolArguments<T>(
+  options: LangChainStructuredOptions<T>,
+  messages: Array<SystemMessage | HumanMessage>,
+): Promise<unknown> {
+  if (typeof options.model.bindTools !== 'function') {
+    throw new Error('functionCalling structured output requires a model that supports tool calling');
+  }
+  const bound = options.model.bindTools(
+    [{ name: STRUCTURED_TOOL, description: 'Return the structured result.', schema: options.schema }],
+    { tool_choice: STRUCTURED_TOOL },
+  );
+  let message: AIMessageChunk | undefined;
+  await consumeStream(
+    (signal) => bound.stream(messages, { signal, callbacks: options.callbacks }),
+    (chunk) => {
+      message = message ? message.concat(chunk) : chunk;
+    },
+    options,
+  );
+  // Parse the complete argument text strictly: LangChain's partial-JSON reading would accept
+  // truncated output as a smaller object and bypass the repair path.
+  const chunk = message?.tool_call_chunks?.find((item) => item.name === STRUCTURED_TOOL) ?? message?.tool_call_chunks?.[0];
+  const text = typeof message?.content === 'string' ? message.content : '';
+  const raw = chunk?.args ?? text;
+  if (!raw.trim()) return undefined;
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    // Same shape as LangChain's parser failure, so the caller's single repair attempt still applies.
+  }
+  throw Object.assign(new Error(`Failed to parse. Text: "${raw.slice(0, 2_000)}"`), { llmOutput: raw });
+}
+
 /** LangChain structured stream execution, local repair and schema transforms/defaults. */
 export async function executeLangChainStructured<T>(
   options: LangChainStructuredOptions<T>,
@@ -178,20 +218,21 @@ export async function executeLangChainStructured<T>(
     options.method === 'jsonMode'
       ? `${options.systemPrompt}\n\n${instruction}`
       : options.systemPrompt;
-  const structured = options.model.withStructuredOutput(options.schema, { method: options.method });
+  const messages = [new SystemMessage(system), new HumanMessage(options.userPrompt)];
   let result: unknown;
   try {
-    await consumeStream(
-      (signal) =>
-        structured.stream([new SystemMessage(system), new HumanMessage(options.userPrompt)], {
-          signal,
-          callbacks: options.callbacks,
-        }),
-      (chunk) => {
-        result = chunk;
-      },
-      options,
-    );
+    if (options.method === 'functionCalling') {
+      result = await streamToolArguments(options, messages);
+    } else {
+      const structured = options.model.withStructuredOutput(options.schema, { method: options.method });
+      await consumeStream(
+        (signal) => structured.stream(messages, { signal, callbacks: options.callbacks }),
+        (chunk) => {
+          result = chunk;
+        },
+        options,
+      );
+    }
   } catch (error) {
     // A stalled/cancelled connection is not a parser failure; never repair it.
     if (error instanceof StreamIdleTimeoutError || options.signal?.aborted) throw error;
