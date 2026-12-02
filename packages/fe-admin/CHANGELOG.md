@@ -1,5 +1,15 @@
 # @zucker-framework/fe-admin
 
+## 1.0.32
+
+### Patch Changes
+
+- @zucker-framework/fe-auth@1.0.32
+  - @zucker-framework/fe-http-client@1.0.32
+  - @zucker-framework/fe-permission@1.0.32
+  - @zucker-framework/fe-storage@1.0.32
+  - @zucker-framework/fe-types@1.0.32
+
 ## 1.0.31
 
 ### Patch Changes

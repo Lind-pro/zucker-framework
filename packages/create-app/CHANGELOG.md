@@ -1,5 +1,11 @@
 # @zucker-framework/create-app
 
+## 1.0.32
+
+### Patch Changes
+
+- @zucker-framework/cli@1.0.32
+
 ## 1.0.31
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @zucker-framework/fe-blocks
 
+## 1.0.32
+
+### Patch Changes
+
+- @zucker-framework/fe-site@1.0.32
+
 ## 1.0.31
 
 ### Patch Changes
