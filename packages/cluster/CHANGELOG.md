@@ -1,5 +1,12 @@
 # @zucker-framework/cluster
 
+## 1.0.33
+
+### Patch Changes
+
+- @zucker-framework/core@1.0.33
+  - @zucker-framework/event@1.0.33
+
 ## 1.0.32
 
 ### Patch Changes

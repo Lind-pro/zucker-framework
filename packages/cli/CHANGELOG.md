@@ -1,5 +1,11 @@
 # @zucker-framework/cli
 
+## 1.0.33
+
+### Patch Changes
+
+- @zucker-framework/ai-access@1.0.33
+
 ## 1.0.32
 
 ### Patch Changes

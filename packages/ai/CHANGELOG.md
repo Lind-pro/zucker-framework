@@ -1,5 +1,14 @@
 # @zucker-framework/ai
 
+## 1.0.33
+
+### Patch Changes
+
+- b55d191: `executeLangChainStructured` with `method: 'functionCalling'` binds the result tool itself, streams the reply and parses the complete tool arguments. LangChain's Anthropic output parser read the tool input from the first stream chunk, which is still empty, so streamed Claude structured output always failed with `Failed to parse. Text: ""`. Truncated arguments are now a parse failure that reaches the caller's single repair attempt instead of being accepted as a smaller object.
+- @zucker-framework/ai-access@1.0.33
+  - @zucker-framework/common@1.0.33
+  - @zucker-framework/core@1.0.33
+
 ## 1.0.32
 
 ### Patch Changes

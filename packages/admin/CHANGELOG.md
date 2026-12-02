@@ -1,5 +1,23 @@
 # @zucker-framework/admin
 
+## 1.0.33
+
+### Patch Changes
+
+- Updated dependencies [b55d191]
+  - @zucker-framework/ai@1.0.33
+  - @zucker-framework/auth@1.0.33
+  - @zucker-framework/common@1.0.33
+  - @zucker-framework/config@1.0.33
+  - @zucker-framework/core@1.0.33
+  - @zucker-framework/credit@1.0.33
+  - @zucker-framework/crud@1.0.33
+  - @zucker-framework/dictionary@1.0.33
+  - @zucker-framework/fe-types@1.0.33
+  - @zucker-framework/form@1.0.33
+  - @zucker-framework/logging@1.0.33
+  - @zucker-framework/notification@1.0.33
+
 ## 1.0.32
 
 ### Patch Changes
