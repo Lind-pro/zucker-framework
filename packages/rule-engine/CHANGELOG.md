@@ -1,5 +1,13 @@
 # @zucker-framework/rule-engine
 
+## 1.0.34
+
+### Patch Changes
+
+- @zucker-framework/core@1.0.34
+  - @zucker-framework/event@1.0.34
+  - @zucker-framework/script@1.0.34
+
 ## 1.0.33
 
 ### Patch Changes

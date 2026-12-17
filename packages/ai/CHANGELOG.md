@@ -1,5 +1,13 @@
 # @zucker-framework/ai
 
+## 1.0.34
+
+### Patch Changes
+
+- @zucker-framework/ai-access@1.0.34
+  - @zucker-framework/common@1.0.34
+  - @zucker-framework/core@1.0.34
+
 ## 1.0.33
 
 ### Patch Changes

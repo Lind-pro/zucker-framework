@@ -5,13 +5,8 @@ function createDownloader(justification, options = {}) {
   const pollMs = options.pollMs ?? 1000;
   if (![deadlineMs, blobLeaseMs, pollMs].every((n) => Number.isFinite(n) && n > 0) || blobLeaseMs <= deadlineMs)
     throw new RangeError('Invalid download deadline, polling or blob lease');
-  const names = new Map();
   const waiters = new Map();
   let offscreenSetup = null;
-  chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
-    const filename = names.get(item.url) || names.get(item.finalUrl);
-    if (filename) suggest({ filename, conflictAction: "uniquify" });
-  });
   // Registered at worker startup; recovery also queries state, closing the event/listener race.
   chrome.downloads.onChanged.addListener((delta) => {
     if (
@@ -35,7 +30,6 @@ function createDownloader(justification, options = {}) {
     return offscreenSetup;
   }
   async function cleanup(url) {
-    names.delete(url);
     if (url)
       await chrome.runtime
         .sendMessage({ target: "offscreen", type: "REVOKE_BLOB_URL", url })
@@ -134,11 +128,12 @@ function createDownloader(justification, options = {}) {
     if (!created?.ok || !created.url)
       throw new Error(created?.error || "Failed to prepare download");
     const url = created.url;
-    names.set(url, filename);
     let downloadId;
     try {
       await onPrepared?.(url);
       throwIfAborted(signal);
+      // A global onDeterminingFilename listener can override paths from other
+      // extensions even when it supplies no name. Name only our own request.
       downloadId = await chrome.downloads.download({
         url,
         filename,

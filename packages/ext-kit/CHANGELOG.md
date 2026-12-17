@@ -1,5 +1,11 @@
 # @zucker-framework/ext-kit
 
+## 1.0.34
+
+### Patch Changes
+
+- Keep download names and folders scoped to each download request. Remove the global filename listener that could interfere with unrelated downloads when multiple extensions were installed.
+
 ## 1.0.33
 
 ## 1.0.32

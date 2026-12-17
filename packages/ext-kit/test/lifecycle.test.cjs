@@ -29,6 +29,18 @@ test('cleanup commands still run after capture cancellation', async () => {
   assert.equal((await h.send('STATE')).quota.used, 0);
 });
 
+test('download names stay scoped to the creating request across extensions', async () => {
+  const h = harness('fixture');
+  h.chrome.downloads.onDeterminingFilename.addListener = () =>
+    assert.fail('Global filename listeners can disrupt downloads from other extensions');
+  const downloader = h.api.createDownloader('Synthetic');
+  await downloader.downloadViaBlob('eA==', 'text/plain', 'Reports/示例.txt');
+  const [request] = h.log.downloads;
+  assert.equal(request.filename, 'Reports/示例.txt');
+  assert.equal(request.conflictAction, 'uniquify');
+  assert.equal(request.saveAs, false);
+});
+
 test('download deadline cancels and reclaims its blob without settling quota', async () => {
   const h = harness('fixture', {}, { autoComplete: false });
   const downloader = h.api.createDownloader('Synthetic', { deadlineMs: 50, blobLeaseMs: 100, pollMs: 10 });

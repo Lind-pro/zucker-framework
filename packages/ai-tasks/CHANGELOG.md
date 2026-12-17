@@ -1,5 +1,15 @@
 # @zucker-framework/ai-tasks
 
+## 1.0.34
+
+### Patch Changes
+
+- @zucker-framework/ai@1.0.34
+  - @zucker-framework/core@1.0.34
+  - @zucker-framework/credit@1.0.34
+  - @zucker-framework/storage@1.0.34
+  - @zucker-framework/task@1.0.34
+
 ## 1.0.33
 
 ### Patch Changes

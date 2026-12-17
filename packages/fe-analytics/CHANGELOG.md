@@ -1,5 +1,7 @@
 # @zucker-framework/fe-analytics
 
+## 1.0.34
+
 ## 1.0.33
 
 ## 1.0.32
